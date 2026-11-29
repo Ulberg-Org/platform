@@ -142,3 +142,19 @@ let registryTests =
                 Expect.equal AzureRole.registryReader "b93aa761-3e63-49ed-ac28-beffa264f7ac" "Repository Reader"
             }
         ]
+
+[<Tests>]
+let postgresSizeTests =
+    testList
+        "environment: the Postgres server's size decides its tier"
+        [
+            test "B is Burstable, D General Purpose, E Memory Optimized" {
+                Expect.equal (PostgresTier.ofSize "Standard_B1ms") (Ok Burstable) "B"
+                Expect.equal (PostgresTier.ofSize "Standard_D2ds_v5") (Ok GeneralPurpose) "D"
+                Expect.equal (PostgresTier.ofSize "Standard_E2ds_v5") (Ok MemoryOptimized) "E"
+            }
+
+            test "a size of no known tier is refused" {
+                Expect.isError (PostgresTier.ofSize "D2ds_v5") "no Standard_ prefix"
+            }
+        ]

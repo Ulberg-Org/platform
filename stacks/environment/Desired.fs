@@ -2,6 +2,8 @@
 /// unit-tested; Program.fs only turns it into resources.
 module Platform.Environment.Desired
 
+open FsToolkit.ErrorHandling
+
 /// An IPv4 range.
 type Cidr = { first: uint32; prefix: int }
 
@@ -128,6 +130,26 @@ module Stack =
     /// A built-in role's id in the subscription.
     let role (stack: Stack) (id: string) =
         $"{stack.subscription}/providers/Microsoft.Authorization/roleDefinitions/{id}"
+
+/// A Postgres server's tier follows from its size's family: B Burstable, D General Purpose, E Memory Optimized.
+type PostgresTier =
+    | Burstable
+    | GeneralPurpose
+    | MemoryOptimized
+
+module PostgresTier =
+    let private families =
+        [
+            "Standard_B", Burstable
+            "Standard_D", GeneralPurpose
+            "Standard_E", MemoryOptimized
+        ]
+
+    let ofSize (size: string) : Result<PostgresTier, string> =
+        families
+        |> List.tryFind (fst >> size.StartsWith)
+        |> Option.map snd
+        |> Result.requireSome $"environment:postgresSku: '{size}' isn't a Standard_B, Standard_D or Standard_E size"
 
 /// The server's settings the platform owns (D92, D93), applied one at a time: Azure refuses parallel changes.
 module ServerSettings =

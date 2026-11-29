@@ -7,6 +7,7 @@ module Platform.Environment.Program
 open Pulumi
 open Pulumi.FSharp
 open Pulumi.AzureNative
+open FsToolkit.ErrorHandling
 open Platform.Environment.Desired
 
 let private run () =
@@ -61,11 +62,24 @@ let private run () =
         }
 
     // 2. Plan
-    match Network.parse (config.Require "vnet") (config.Require "nodes") (config.Require "database") with
+    let postgresSize = config.Require "postgresSku"
+
+    let plan =
+        validation {
+            let! network =
+                Network.parse (config.Require "vnet") (config.Require "nodes") (config.Require "database")
+
+            and! postgresTier =
+                PostgresTier.ofSize postgresSize |> Result.mapError List.singleton
+
+            return network, postgresTier
+        }
+
+    match plan with
     | Error problems ->
         problems |> List.iter (fun p -> Log.Error p)
         raise (RunException $"environment: {List.length problems} problem(s), see the errors above")
-    | Ok network ->
+    | Ok(network, postgresTier) ->
         // 3. Action
         // `started` on the group tells `destroy` when the environment last started (D45, D99): every `pulumi up`
         // moves it, so dev lives 4 hours after the latest merge; removed with the environment.
@@ -89,7 +103,8 @@ let private run () =
                 vnet
                 {
                     version = config.Require "postgresVersion"
-                    sku = config.Require "postgresSku"
+                    sku = postgresSize
+                    tier = postgresTier
                 }
                 databases
                 (aks.cluster.OidcIssuerProfile.Apply(_.IssuerURL))
