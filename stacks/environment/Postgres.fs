@@ -17,8 +17,8 @@ type Deployed =
         server: DBforPostgreSQL.Server
         administrator: DBforPostgreSQL.Administrator
         restart: Pulumi.Command.Local.Command
-        /// Each app's database.
-        databases: (AppDatabase * DBforPostgreSQL.Database) list
+        /// Each app's database, and its service's identity.
+        databases: (AppDatabase * ManagedIdentity.UserAssignedIdentity * DBforPostgreSQL.Database) list
     }
 
 /// `issuer`: the cluster's OIDC issuer, which the pods' identities trust (workload identity, D69);
@@ -157,6 +157,7 @@ let deploy
             federate identity identityName (AppDatabase.serviceAccount d) |> ignore
 
             d,
+            identity,
             DBforPostgreSQL.Database(
                 $"{names.database}-{d.name}",
                 DBforPostgreSQL.DatabaseArgs(

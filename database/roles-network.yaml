@@ -1,0 +1,19 @@
+# The roles Job's network in Azure (AGENTS.md §2, deny by default; the cluster's baseline leaves the platform's
+# namespaces to their own rule): it may look up names, fetch its Entra token over HTTPS, and reach Postgres in the
+# database subnet (D70: by range, as AKS allows). Nothing comes in: the cluster's baseline denies it, and Cilium adds
+# rules together. @range@ is filled in by the environment stack.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: roles
+  namespace: platform-db
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels: { "k8s:io.kubernetes.pod.namespace": kube-system, k8s-app: kube-dns }
+      toPorts: [ { ports: [ { port: "53", protocol: ANY } ] } ]
+    - toEntities: [ world ]
+      toPorts: [ { ports: [ { port: "443", protocol: TCP } ] } ]
+    - toCIDR: [ "@range@" ]
+      toPorts: [ { ports: [ { port: "5432", protocol: TCP } ] } ]

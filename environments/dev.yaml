@@ -13,6 +13,8 @@ database:
   port: 5432
   # The database subnet (D70): name-based rules need a paid AKS add-on, so services reach it by address range.
   range: 10.20.2.0/24
+  # As each service's Entra workload identity, id-<app>-<service>-dev, with a token: no password exists (D69, D101).
+  signIn: entra
 telemetryEndpoint: http://collector.observability:4317
 gateway:
   name: platform

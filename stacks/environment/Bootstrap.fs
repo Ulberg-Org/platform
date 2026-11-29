@@ -16,6 +16,9 @@ type Settings =
         rolesSql: string
         azureSql: string
         rolesScript: string
+        /// The Job's network rule (database/roles-network.yaml) and the database subnet it fills in (D70).
+        network: string
+        databaseRange: string
     }
 
 /// The Kubernetes service account the Job runs as, which the server's Entra admin trusts.
@@ -76,8 +79,49 @@ let deploy (stack: Stack) (aks: Aks.Deployed) (postgres: Postgres.Deployed) (set
             inNamespace [ rolesNs ]
         )
 
+    // Deny by default (AGENTS.md §2; the baseline leaves the platform's namespaces to their own rule): the Job may
+    // look up names, fetch its Entra token over HTTPS and reach Postgres in the database subnet, nothing else.
+    Pulumi.Kubernetes.Yaml.V2.ConfigGroup(
+        "roles-network",
+        Pulumi.Kubernetes.Types.Inputs.Yaml.V2.ConfigGroupArgs(
+            Yaml = settings.network.Replace("@range@", settings.databaseRange)
+        ),
+        ComponentResourceOptions(
+            Providers = ResizeArray [ aks.kubernetes :> ProviderResource ],
+            DependsOn = inputList [ input (rolesNs :> Resource) ]
+        )
+    )
+    |> ignore
+
+    // Each app's service account in the app's namespace, with the identity Postgres knows it by (workload identity,
+    // D69, D101): the renderer's pods run as it. Argo CD's root application writes the namespace too.
     postgres.databases
-    |> List.map (fun (d, appDatabase) ->
+    |> List.iter (fun (d, identity, _) ->
+        let ns =
+            Pulumi.Kubernetes.Core.V1.Namespace(
+                $"{d.app}-namespace",
+                Pulumi.Kubernetes.Types.Inputs.Core.V1.NamespaceArgs(
+                    Metadata = Pulumi.Kubernetes.Types.Inputs.Meta.V1.ObjectMetaArgs(Name = d.app)
+                ),
+                inCluster
+            )
+
+        Pulumi.Kubernetes.Core.V1.ServiceAccount(
+            $"{d.app}-{d.service}",
+            Pulumi.Kubernetes.Types.Inputs.Core.V1.ServiceAccountArgs(
+                Metadata =
+                    Pulumi.Kubernetes.Types.Inputs.Meta.V1.ObjectMetaArgs(
+                        Name = d.service,
+                        Namespace = d.app,
+                        Annotations = inputMap [ "azure.workload.identity/client-id", io identity.ClientId ]
+                    )
+            ),
+            inNamespace [ ns ]
+        )
+        |> ignore)
+
+    postgres.databases
+    |> List.map (fun (d, _, appDatabase) ->
         let files =
             Pulumi.Kubernetes.Core.V1.ConfigMap(
                 $"roles-{d.name}",
