@@ -4,9 +4,9 @@
     "net10.0": {
       "FSharp.Core": {
         "type": "Direct",
-        "requested": "[11.0.101, )",
-        "resolved": "11.0.101",
-        "contentHash": "XL1wfb0gujXAtnJfO7rYfxKgwufCiT8aOKqGoqKB83oxRAZ9+yiNWXinHO4x9StYuunTl/AH8eERc0hv7UXJVQ=="
+        "requested": "[10.1.400, )",
+        "resolved": "10.1.400",
+        "contentHash": "H9wlZ/tWgNp+Q4WQ5aUSi3XOBXrL6z+UkR0PNeyDFyoZR3c3PbtA21B9FqlthrhEwQ6f5AtQV0JLhBBDqjjscw=="
       },
       "FsToolkit.ErrorHandling": {
         "type": "Direct",
@@ -34,9 +34,9 @@
       },
       "Pulumi": {
         "type": "Direct",
-        "requested": "[3.116.2, )",
-        "resolved": "3.116.2",
-        "contentHash": "/v1A5mx/LySB2Udl2rQU602SYjRHN7zfML5NbCkV6T2BTBx4tKBG9FX+5Sf132Szh/3jdFgZViarCaa82tzU4Q==",
+        "requested": "[3.118.0, )",
+        "resolved": "3.118.0",
+        "contentHash": "1EwgCSLjx0ZQ0vrr5RFjyMa6Cr6QP0VeiDdsI+6eqsK5yi/25RLCHjWnzB4L/x4EfcAoD/l8K5PdHUPvZTDcBg==",
         "dependencies": {
           "Ben.Demystifier": "0.4.1",
           "Google.Protobuf": "3.36.1",
@@ -82,12 +82,12 @@
       },
       "Pulumi.FSharp": {
         "type": "Direct",
-        "requested": "[3.116.2, )",
-        "resolved": "3.116.2",
-        "contentHash": "ftvtklfQxd2kTcgCEDi4f30rnt0tNUYL+JELwv+Ms0Q2rTBgyAFZY5H+aFuoGOZmh77B8AWHijkqF+malga4qw==",
+        "requested": "[3.118.0, )",
+        "resolved": "3.118.0",
+        "contentHash": "h4cd+PsGayMUskUndWyg4P9Di3Y5SjNnK6OCWDEqttsAw7m1gukA36H5uPuNtzmnUII7wtlO0yh4N7HcfM++Iw==",
         "dependencies": {
           "FSharp.Core": "4.7.2",
-          "Pulumi": "3.116.2"
+          "Pulumi": "3.118.0"
         }
       },
       "Pulumi.Github": {
@@ -352,7 +352,7 @@
       "platform.parsing": {
         "type": "Project",
         "dependencies": {
-          "FSharp.Core": "[11.0.101, )",
+          "FSharp.Core": "[10.1.400, )",
           "FsToolkit.ErrorHandling": "[5.2.0, )",
           "YamlDotNet": "[18.1.0, )"
         }
