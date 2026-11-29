@@ -1,6 +1,4 @@
-# todo (Ulberg-Org/todo): Argo CD renders its platform.yaml in every environment (D60, D68), with the image tag
-# each environment runs (todo's CI pushes todo/backend:<commit> on every merge to main). Set by hand until Phase 4's
-# GitOps flow moves dev's with every merge (D99).
+# todo (Ulberg-Org/todo): Argo CD renders its platform.yaml in every environment (D60, D68). Dev follows todo's
+# main (D102): it runs the commit Argo CD renders, whose image todo's CI pushed as todo/backend:<commit>. An
+# environment that pins its tags (prod, with its release PR) gets one here under `tags`.
 repo: todo
-tags:
-  dev: af1d9c978feb4d14cba95de9d981e4fe320a9a0f

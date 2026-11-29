@@ -20,5 +20,12 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
+  # The leads' lever (dev-override, D102) sets an app's revision in the environment: the root application leaves
+  # every Application's revision as it is once created (they're all `main` in this repo, so nothing is lost).
+  ignoreDifferences:
+    - group: argoproj.io
+      kind: Application
+      jqPathExpressions: [.spec.source.targetRevision]
   syncPolicy:
     automated: { prune: true, selfHeal: true }
+    syncOptions: [RespectIgnoreDifferences=true]
