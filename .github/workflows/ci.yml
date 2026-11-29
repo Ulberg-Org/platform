@@ -83,6 +83,8 @@ jobs:
       - name: Test the Postgres size check (D98)
         run: .github/scripts/test_check_postgres_sku.sh
       # Argo CD in Azure runs the pinned renderer, not this checkout: it must render this tree (D98, D100).
+      - name: The leads' lever lets only leads through (D102)
+        run: .github/scripts/test_check_lead.sh
       - name: The pinned renderer renders every environment in release mode
         run: .github/scripts/check_renderer_pin.sh
       - name: Test that claude-push.sh publishes exactly the local tree (D52)

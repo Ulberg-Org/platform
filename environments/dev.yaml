@@ -20,3 +20,5 @@ telemetryEndpoint: http://collector.observability:4317
 gateway:
   name: platform
   namespace: gateway
+# Each app runs its main, at the commit Argo CD renders (D102); a lead runs another with dev-override.
+appImages: main

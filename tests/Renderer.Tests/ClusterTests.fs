@@ -35,6 +35,10 @@ let private renderedFrom (yaml: string) app =
     Cluster.render (Environment.parse yaml |> ok) yaml [ argocd; gateway ] [ app ]
     |> Result.map (List.map (fun m -> m.file, Manifest.toYaml m.content) >> Map.ofList)
 
+/// Dev, as it would be if it pinned its apps' tags (D102: it follows main).
+let private pinnedDev =
+    (environmentYaml "dev").Replace("appImages: main", "appImages: pinned")
+
 let private rendered env app =
     let yaml = environmentYaml env
 
@@ -117,21 +121,18 @@ let tests =
                 Expect.isFalse (manifests["todo-application.yaml"].Contains "sync-wave") "the Application after"
             }
 
-            test "in release mode an app without a tag for the environment is refused" {
-                Expect.isError (rendered "dev" (todo "{}")) "no tag"
+            test "an environment that pins its tags needs one per app" {
+                Expect.isError (renderedFrom pinnedDev (todo "{}")) "no tag"
 
                 let application =
-                    (rendered "dev" (todo "{ dev: 55fb0bd }") |> ok)["todo-application.yaml"]
+                    (renderedFrom pinnedDev (todo "{ dev: 55fb0bd }") |> ok)["todo-application.yaml"]
 
                 Expect.stringContains application "value: 55fb0bd" "the tag"
                 Expect.stringContains application "https://github.com/Ulberg-Org/todo" "GitHub"
             }
 
             test "an environment that follows main runs each app at the commit Argo CD renders, with no tag (D102)" {
-                let following = environmentYaml "dev" + "appImages: main\n"
-
-                let application =
-                    (renderedFrom following (todo "{}") |> ok)["todo-application.yaml"]
+                let application = (rendered "dev" (todo "{}") |> ok)["todo-application.yaml"]
 
                 Expect.stringContains application $"value: '{Cluster.revision}'" "the commit, resolved by the plugin"
 
@@ -142,10 +143,5 @@ let tests =
 
                 Expect.equal (Cluster.resolveTag "55fb0bd" (Some "abc")) (Ok "55fb0bd") "a fixed tag stays"
                 Expect.isError (Cluster.resolveTag Cluster.revision None) "no commit from Argo CD: refused"
-            }
-
-            test "an environment that pins its tags still needs one per app" {
-                let pinned = environmentYaml "dev" + "appImages: pinned\n"
-                Expect.isError (renderedFrom pinned (todo "{}")) "no tag"
             }
         ]
