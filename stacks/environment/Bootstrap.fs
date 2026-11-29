@@ -24,10 +24,11 @@ type Settings =
 /// The Kubernetes service account the Job runs as, which the server's Entra admin trusts.
 let account = "db-admin"
 
-/// Argo CD and its root application (D67, D100), installed once per cluster by scripts/argocd.sh, the same as the
-/// platform CLI does locally. Argo CD then manages itself and everything else from `repo`, so this never runs
-/// again for the same cluster.
-let argocd (stack: Stack) (aks: Aks.Deployed) (repo: string) =
+/// Argo CD and its root application (D67, D100), installed by scripts/argocd.sh, the same as the platform CLI does
+/// locally. Argo CD then manages itself and everything else from `repo`. Runs again for a new cluster, and when
+/// Argo CD's values for the environment change (a new renderer): an Argo CD that can't render its root application
+/// can't update itself either.
+let argocd (stack: Stack) (aks: Aks.Deployed) (repo: string) (values: string) =
     Pulumi.Command.Local.Command(
         "argocd",
         Pulumi.Command.Local.CommandArgs(
@@ -39,7 +40,7 @@ let argocd (stack: Stack) (aks: Aks.Deployed) (repo: string) =
                         "ENVIRONMENT", input stack.environment
                         "REPO", input repo
                     ],
-            Triggers = inputList [ io (aks.cluster.Id.Apply box) ]
+            Triggers = inputList [ io (aks.cluster.Id.Apply box); input (box values) ]
         ),
         // The plugin's renderer comes from our registry: the nodes must be allowed to pull first.
         CustomResourceOptions(DeletedWith = aks.cluster, DependsOn = inputList [ input (aks.acrPull :> Resource) ])

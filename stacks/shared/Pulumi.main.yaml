@@ -17,7 +17,7 @@ config:
   shared:dnsPrefix: ulberg
   # The renderer Argo CD's plugin runs in Azure (D100): a release from GitHub's registry, copied into ours by
   # digest (the signed bytes; `release.yml` signs them). Bump it with the CLI's version (Makefile).
-  shared:renderer: ghcr.io/ulberg-org/platform-renderer:v0.2.4@sha256:31cd749daf55a0dfe0ef477ba0f9fee8017859c6e46d73e8d04501bbcbce5dd5
+  shared:renderer: ghcr.io/ulberg-org/platform-renderer:v0.2.5@sha256:98d58384a89a87f00c2ebbdd154e615e2c3ae986d62436edddecba4526b2b05c
   # Telemetry storage (D89); globally unique, letters and digits only.
   shared:telemetryAccountName: sttelemetry21784576
   # The monthly budget alert (D89), in the subscription's billing currency.
