@@ -3,4 +3,4 @@
 # GitOps flow moves dev's with every merge (D99).
 repo: todo
 tags:
-  dev: b81577cec6bdc72ada91e5087d18c3c5b6d92f6f
+  dev: af1d9c978feb4d14cba95de9d981e4fe320a9a0f
