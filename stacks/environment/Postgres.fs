@@ -9,8 +9,19 @@ open Pulumi.FSharp
 open Pulumi.AzureNative
 open Platform.Environment.Desired
 
-/// The servers' version and size.
-type Settings = { version: string; sku: string }
+/// The servers' version, size and the tier the size belongs to.
+type Settings =
+    {
+        version: string
+        sku: string
+        tier: PostgresTier
+    }
+
+let private skuTier =
+    function
+    | Burstable -> DBforPostgreSQL.SkuTier.Burstable
+    | GeneralPurpose -> DBforPostgreSQL.SkuTier.GeneralPurpose
+    | MemoryOptimized -> DBforPostgreSQL.SkuTier.MemoryOptimized
 
 /// An app database on its own server, and the identity its service signs in as.
 type AppServer =
@@ -74,7 +85,7 @@ let deploy
                     ResourceGroupName = groupName,
                     ServerName = serverName,
                     Version = settings.version,
-                    Sku = DBforPostgreSQL.Inputs.SkuArgs(Name = settings.sku, Tier = DBforPostgreSQL.SkuTier.Burstable),
+                    Sku = DBforPostgreSQL.Inputs.SkuArgs(Name = settings.sku, Tier = skuTier settings.tier),
                     Storage = DBforPostgreSQL.Inputs.StorageArgs(StorageSizeGB = 32),
                     Network =
                         DBforPostgreSQL.Inputs.NetworkArgs(

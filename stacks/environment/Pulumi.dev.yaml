@@ -21,9 +21,10 @@ config:
   environment:nodeCount: 2
   # D85: Postgres 18 (the newest Azure offers), the smallest burstable size.
   environment:postgresVersion: "18"
-  # Standard_B2s, not B1ms: Azure had no B1ms capacity for Postgres in Sweden Central twice on 2026-11-29
-  # (RegionalAllocationFailed). The preview's size check lists what's offered (D98).
-  environment:postgresSku: Standard_B2s
+  # General Purpose, not Burstable: Azure had no Burstable capacity for Postgres in Sweden Central on 2026-11-29
+  # (RegionalAllocationFailed for B1ms twice, then B2s), a known regional limit. Back to Standard_B1ms once a support
+  # request grants Burstable capacity (PLAN TODO). The preview's size check lists what's offered (D98).
+  environment:postgresSku: Standard_D2ds_v5
   # The apps' databases on the server, and the service that uses each (D69, D85).
   environment:databases:
     - name: todo
