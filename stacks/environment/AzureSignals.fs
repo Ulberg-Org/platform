@@ -14,11 +14,12 @@ open Platform.Environment.Desired
 type Deployed =
     {
         hubs: EventHub.Namespace
-        serverLogs: Monitor.DiagnosticSetting
+        /// Each app database's server's logs.
+        serverLogs: Monitor.DiagnosticSetting list
         activityLog: Monitor.SubscriptionDiagnosticSetting
     }
 
-let deploy (stack: Stack) (vnet: VirtualNetwork.Deployed) (server: DBforPostgreSQL.Server) : Deployed =
+let deploy (stack: Stack) (vnet: VirtualNetwork.Deployed) (servers: Postgres.AppServer list) : Deployed =
     let names = stack.names
     let groupName = input names.group
 
@@ -67,39 +68,39 @@ let deploy (stack: Stack) (vnet: VirtualNetwork.Deployed) (server: DBforPostgreS
 
     // A resource's diagnostic settings outlive it and reattach to a new one with the same name (Microsoft's
     // troubleshooting docs), so a server from an earlier run can leave "telemetry" behind, which Pulumi can only
-    // create. It's deleted first, whatever left it.
-    let staleServerLogs =
-        Pulumi.Command.Local.Command(
-            $"{names.database}-telemetry-stale",
-            Pulumi.Command.Local.CommandArgs(
-                Create = "az monitor diagnostic-settings delete --resource \"$SERVER\" --name telemetry || true",
-                Environment = inputMap [ "SERVER", io server.Id ]
+    // create. It's deleted first, whatever left it. Then the server's logs: pgaudit, connections, slow queries,
+    // errors.
+    let serverLogs (s: Postgres.AppServer) =
+        let serverName = AppDatabase.server names stack.environment s.app
+
+        let stale =
+            Pulumi.Command.Local.Command(
+                $"{serverName}-telemetry-stale",
+                Pulumi.Command.Local.CommandArgs(
+                    Create = "az monitor diagnostic-settings delete --resource \"$SERVER\" --name telemetry || true",
+                    Environment = inputMap [ "SERVER", io s.server.Id ]
+                ),
+                CustomResourceOptions(DeletedWith = s.server)
+            )
+
+        Monitor.DiagnosticSetting(
+            $"{serverName}-telemetry",
+            Monitor.DiagnosticSettingArgs(
+                Name = "telemetry",
+                ResourceUri = s.server.Id,
+                EventHubAuthorizationRuleId = sendTo,
+                Logs =
+                    inputList
+                        [
+                            input (Monitor.Inputs.DiagnosticsLogSettingsArgs(CategoryGroup = "allLogs", Enabled = true))
+                        ]
             ),
-            CustomResourceOptions(DeletedWith = server)
+            CustomResourceOptions(DependsOn = inputList [ input (hubNetwork :> Resource); input (stale :> Resource) ])
         )
 
     {
         hubs = hubs
-        // The server's logs: pgaudit, connections, slow queries, errors.
-        serverLogs =
-            Monitor.DiagnosticSetting(
-                $"{names.database}-telemetry",
-                Monitor.DiagnosticSettingArgs(
-                    Name = "telemetry",
-                    ResourceUri = server.Id,
-                    EventHubAuthorizationRuleId = sendTo,
-                    Logs =
-                        inputList
-                            [
-                                input (
-                                    Monitor.Inputs.DiagnosticsLogSettingsArgs(CategoryGroup = "allLogs", Enabled = true)
-                                )
-                            ]
-                ),
-                CustomResourceOptions(
-                    DependsOn = inputList [ input (hubNetwork :> Resource); input (staleServerLogs :> Resource) ]
-                )
-            )
+        serverLogs = servers |> List.map serverLogs
         // The subscription's Activity Log, Defender's alerts included, while the environment runs.
         activityLog =
             Monitor.SubscriptionDiagnosticSetting(

@@ -95,7 +95,7 @@ let private run () =
                 (aks.cluster.OidcIssuerProfile.Apply(_.IssuerURL))
                 $"system:serviceaccount:{bootstrap.ns}:{Bootstrap.account}"
 
-        let signals = AzureSignals.deploy stack vnet postgres.server
+        let signals = AzureSignals.deploy stack vnet postgres.servers
         let rolesJobs = Bootstrap.deploy stack aks postgres bootstrap
         Bootstrap.argocd stack aks (config.Require "repo") |> ignore
 
@@ -104,18 +104,21 @@ let private run () =
             $"environment {environment}: VNet {network.vnet} (nodes {network.nodes}, database {network.database}), "
             + $"AKS {stack.names.cluster} ({cluster.nodeCount} × {cluster.nodeSize}), Event Hubs {stack.names.eventHubs} "
             + $"({List.length Telemetry.activityLog} Activity Log categories and the server's logs), "
-            + $"""Postgres {stack.names.database} ({databases |> List.map _.name |> String.concat ", "}, {rolesJobs.Length} roles Job(s))"""
+            + $"""Postgres: a server per app database ({databases
+                                                        |> List.map (AppDatabase.server stack.names environment)
+                                                        |> String.concat ", "}; {rolesJobs.Length} roles Job(s))"""
         )
 
         dict
             [
                 "cluster", aks.cluster.Name :> obj
                 "oidcIssuer", aks.cluster.OidcIssuerProfile.Apply(_.IssuerURL) :> obj
-                "database", postgres.server.FullyQualifiedDomainName :> obj
+                // Each app database's own server (D85).
+                "databases", Output.All(postgres.servers |> List.map _.server.FullyQualifiedDomainName) :> obj
                 "databaseAdminClientId", postgres.admin.ClientId :> obj
                 "nodesPull", aks.acrPull.Id :> obj
                 "eventHubs", signals.hubs.Name :> obj
-                "serverLogs", signals.serverLogs.Id :> obj
+                "serverLogs", Output.All(signals.serverLogs |> List.map _.Id) :> obj
                 "activityLog", signals.activityLog.Id :> obj
             ]
 

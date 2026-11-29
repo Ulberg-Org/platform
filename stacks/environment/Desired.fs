@@ -93,7 +93,8 @@ type Names =
         nodeGroup: string
         cluster: string
         clusterIdentity: string
-        database: string
+        /// Postgres servers are `<databasePrefix>-<app>-<database>-<environment>`: one per app database (D85).
+        databasePrefix: string
         databaseAdmin: string
         databaseZone: string
         eventHubs: string
@@ -107,7 +108,7 @@ module Names =
             nodeGroup = $"rg-{environment}-nodes"
             cluster = $"aks-{environment}"
             clusterIdentity = $"id-aks-{environment}"
-            database = $"psql-{prefix}-{environment}"
+            databasePrefix = $"psql-{prefix}"
             databaseAdmin = $"id-db-admin-{environment}"
             databaseZone = $"{environment}.private.postgres.database.azure.com"
             eventHubs = $"evhns-{prefix}-{environment}"
@@ -161,7 +162,8 @@ module Telemetry =
             "ResourceHealth"
         ]
 
-/// An app's database on the environment's server (D69, D85), and the service that uses it.
+/// An app's database (D69, D85) on a server of its own, as locally (one container per database), and the
+/// service that uses it.
 type AppDatabase =
     {
         name: string
@@ -170,6 +172,10 @@ type AppDatabase =
     }
 
 module AppDatabase =
+    /// The app database's own server, e.g. psql-ulberg-todo-todo-dev: never shared with another app (D85).
+    let server (names: Names) (environment: string) (d: AppDatabase) =
+        $"{names.databasePrefix}-{d.app}-{d.name}-{environment}"
+
     /// The service's workload identity, which the database knows by this name.
     let identity (environment: string) (d: AppDatabase) = $"id-{d.app}-{d.service}-{environment}"
 
