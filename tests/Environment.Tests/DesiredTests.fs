@@ -42,7 +42,7 @@ let nameTests =
                 let n = Names.forEnvironment "ulberg" "dev"
                 Expect.equal n.group "rg-dev" "group"
                 Expect.equal n.cluster "aks-dev" "cluster"
-                Expect.equal n.database "psql-ulberg-dev" "database (globally unique)"
+                Expect.equal n.databasePrefix "psql-ulberg" "database servers' prefix (globally unique)"
                 Expect.equal n.databaseZone "dev.private.postgres.database.azure.com" "private DNS zone"
                 Expect.equal n.eventHubs "evhns-ulberg-dev" "Event Hubs namespace (globally unique)"
             }
@@ -59,6 +59,16 @@ let databaseTests =
                     app = "todo"
                     service = "backend"
                 }
+
+            test "each app database has a server of its own, never shared with another app (D85)" {
+                let n = Names.forEnvironment "ulberg" "dev"
+                Expect.equal (AppDatabase.server n "dev" todo) "psql-ulberg-todo-todo-dev" "todo's own server"
+
+                Expect.notEqual
+                    (AppDatabase.server n "dev" { todo with app = "other" })
+                    (AppDatabase.server n "dev" todo)
+                    "another app, another server"
+            }
 
             test "the backend's identity and service account follow the app, the service and the environment" {
                 Expect.equal (AppDatabase.identity "dev" todo) "id-todo-backend-dev" "identity"

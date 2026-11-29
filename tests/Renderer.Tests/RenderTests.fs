@@ -106,7 +106,7 @@ let tests =
 
                 Expect.stringContains
                     deployment
-                    "Host=psql-ulberg-dev.postgres.database.azure.com;Database=todo;Username=id-todo-backend-dev;Ssl Mode=Require"
+                    "Host=psql-ulberg-todo-todo-dev.postgres.database.azure.com;Database=todo;Username=id-todo-backend-dev;Ssl Mode=Require"
                     "a connection string without a password: the identity's name"
 
                 Expect.stringContains deployment "serviceAccountName: backend" "the service account with its identity"

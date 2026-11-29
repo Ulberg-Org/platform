@@ -95,8 +95,10 @@ let deploy (stack: Stack) (aks: Aks.Deployed) (postgres: Postgres.Deployed) (set
 
     // Each app's service account in the app's namespace, with the identity Postgres knows it by (workload identity,
     // D69, D101): the renderer's pods run as it. Argo CD's root application writes the namespace too.
-    postgres.databases
-    |> List.iter (fun (d, identity, _) ->
+    postgres.servers
+    |> List.iter (fun server ->
+        let d = server.app
+
         let ns =
             Pulumi.Kubernetes.Core.V1.Namespace(
                 $"{d.app}-namespace",
@@ -113,15 +115,18 @@ let deploy (stack: Stack) (aks: Aks.Deployed) (postgres: Postgres.Deployed) (set
                     Pulumi.Kubernetes.Types.Inputs.Meta.V1.ObjectMetaArgs(
                         Name = d.service,
                         Namespace = d.app,
-                        Annotations = inputMap [ "azure.workload.identity/client-id", io identity.ClientId ]
+                        Annotations = inputMap [ "azure.workload.identity/client-id", io server.identity.ClientId ]
                     )
             ),
             inNamespace [ ns ]
         )
         |> ignore)
 
-    postgres.databases
-    |> List.map (fun (d, _, appDatabase) ->
+    // Each app database's own server gets its own Job.
+    postgres.servers
+    |> List.map (fun server ->
+        let d = server.app
+
         let files =
             Pulumi.Kubernetes.Core.V1.ConfigMap(
                 $"roles-{d.name}",
@@ -149,7 +154,7 @@ let deploy (stack: Stack) (aks: Aks.Deployed) (postgres: Postgres.Deployed) (set
                 Env =
                     inputList
                         [
-                            env "PGHOST" (io postgres.server.FullyQualifiedDomainName)
+                            env "PGHOST" (io server.server.FullyQualifiedDomainName)
                             env "PGUSER" (input stack.names.databaseAdmin)
                             env "PGDATABASE" (input d.name)
                             env "PGSSLMODE" (input "require")
@@ -207,7 +212,7 @@ let deploy (stack: Stack) (aks: Aks.Deployed) (postgres: Postgres.Deployed) (set
                     Pulumi.Kubernetes.Types.Inputs.Meta.V1.ObjectMetaArgs(
                         Namespace = settings.ns,
                         // A new server (each start) is a new Job; the same server keeps its roles.
-                        Annotations = inputMap [ "platform/server", io postgres.server.Id ]
+                        Annotations = inputMap [ "platform/server", io server.server.Id ]
                     ),
                 Spec =
                     Pulumi.Kubernetes.Types.Inputs.Batch.V1.JobSpecArgs(
@@ -226,9 +231,9 @@ let deploy (stack: Stack) (aks: Aks.Deployed) (postgres: Postgres.Deployed) (set
             inNamespace
                 [
                     rolesAccount
-                    postgres.administrator
+                    server.administrator
                     postgres.adminFederation
-                    appDatabase
-                    postgres.restart
+                    server.database
+                    server.restart
                 ]
         ))
