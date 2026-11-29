@@ -80,3 +80,7 @@ jobs:
           upsert: true
           secrets-provider: azurekeyvault://kv-platform-21784576.vault.azure.net/keys/pulumi
           pulumi-version: ${{ env.PULUMI_VERSION }}
+      # What the environment runs, in this log (D98): Argo CD's applications, pods, the gateway, the apps' logs.
+      - name: The environment's state
+        if: always()
+        run: .github/scripts/report_environment.sh "${{ inputs.environment }}"
