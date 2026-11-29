@@ -103,6 +103,56 @@ let private connectionString (db: Name) =
         "Database__ConnectionString"
         ("secretKeyRef", fields [ "name", text $"{Name.value db}-app"; "key", text "connectionString" ])
 
+let private tcp (port: int) =
+    items
+        [
+            fields
+                [
+                    "ports", items [ fields [ "port", text (string port); "protocol", text "TCP" ] ]
+                ]
+        ]
+
+/// DNS, inspected when the database is allowed by name: Cilium learns the name's addresses from the answers.
+/// How a service with a database signs in to it (D69, D101), decided once: locally the Secret's connection string
+/// with its password; in Azure one without a password, as the service's Entra identity (its workload identity:
+/// the service account the environment stack annotates, and the pod label), which fetches its token from Entra.
+type private DatabaseSignIn =
+    {
+        env: Node list
+        pod: (string * Node) list
+        podLabels: (string * Node) list
+        egress: Node list
+    }
+
+let private databaseSignIn (app: App) (environment: Environment) (s: Service) =
+    let none =
+        {
+            env = []
+            pod = []
+            podLabels = []
+            egress = []
+        }
+
+    match s.database, environment.signIn with
+    | None, _ -> none
+    | Some db, Password ->
+        { none with
+            env = [ connectionString db ]
+        }
+    | Some db, Entra ->
+        // The identity the environment stack creates for the service: Postgres knows it by this name.
+        let identity = $"id-{Name.value app.name}-{Name.value s.name}-{environment.name}"
+
+        let connection =
+            $"Host={databaseHost environment app db};Database={Name.value db};Username={identity};Ssl Mode=Require"
+
+        {
+            env = [ variable "Database__ConnectionString" connection ]
+            pod = [ "serviceAccountName", text (Name.value s.name) ]
+            podLabels = [ "azure.workload.identity/use", text "true" ]
+            egress = [ fields [ "toEntities", items [ text "world" ]; "toPorts", tcp 443 ] ]
+        }
+
 let private deployment (app: App) (environment: Environment) (tag: string) (s: Service) =
     let name = Name.value s.name
     let runtime = runtime environment s
@@ -121,7 +171,7 @@ let private deployment (app: App) (environment: Environment) (tag: string) (s: S
             "OTEL_RESOURCE_ATTRIBUTES"
             $"service.namespace={Name.value app.name},deployment.environment.name={environment.name}"
 
-    let database = s.database |> Option.map connectionString |> Option.toList
+    let signIn = databaseSignIn app environment s
 
     let resources =
         fields (
@@ -144,7 +194,7 @@ let private deployment (app: App) (environment: Environment) (tag: string) (s: S
                 "image", text (image app environment s tag)
                 "imagePullPolicy", text runtime.pullPolicy
                 "ports", items [ fields [ "containerPort", Number s.port ] ]
-                "env", items ([ instanceName; telemetry; serviceName; resource ] @ database)
+                "env", items ([ instanceName; telemetry; serviceName; resource ] @ signIn.env)
                 "startupProbe", startupProbe s.live s.healthPort
                 "livenessProbe", probe s.live s.healthPort
                 "readinessProbe", probe s.ready s.healthPort
@@ -180,6 +230,7 @@ let private deployment (app: App) (environment: Environment) (tag: string) (s: S
                 "topologySpreadConstraints", items [ spread ]
                 "containers", items [ container ]
             ]
+            @ signIn.pod
             @ optional [ "volumes", runtime.volumes ]
         )
 
@@ -190,7 +241,12 @@ let private deployment (app: App) (environment: Environment) (tag: string) (s: S
     let template =
         fields
             [
-                "metadata", fields [ "labels", fields (labels app s); "annotations", annotations ]
+                "metadata",
+                fields
+                    [
+                        "labels", fields (labels app s @ signIn.podLabels)
+                        "annotations", annotations
+                    ]
                 "spec", pod
             ]
 
@@ -259,16 +315,6 @@ let private route (app: App) (environment: Environment) (s: Service) =
     }
 
 /// A port rule; Cilium wants the port as text.
-let private tcp (port: int) =
-    items
-        [
-            fields
-                [
-                    "ports", items [ fields [ "port", text (string port); "protocol", text "TCP" ] ]
-                ]
-        ]
-
-/// DNS, inspected when the database is allowed by name: Cilium learns the name's addresses from the answers.
 let private dnsPorts (environment: Environment) =
     let port = "ports", items [ fields [ "port", text "53"; "protocol", text "ANY" ] ]
 
@@ -333,7 +379,8 @@ let private networkRules (app: App) (environment: Environment) (s: Service) =
                         [
                             "endpointSelector", selector s
                             "ingress", items [ fromGateway ]
-                            "egress", items ([ toDns; toTelemetry ] @ database)
+                            "egress",
+                            items ([ toDns; toTelemetry ] @ database @ (databaseSignIn app environment s).egress)
                         ]
                 ]
     }

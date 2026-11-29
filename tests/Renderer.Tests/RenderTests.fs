@@ -93,6 +93,28 @@ let tests =
                 Expect.isFalse (dev["backend-network.yaml"].Contains "matchPattern") "no DNS inspection"
             }
 
+            test
+                "locally a service signs in to its database with the Secret's password; in Azure as its Entra identity (D69, D101)" {
+                let local = rendered "local"
+                Expect.stringContains local["backend-deployment.yaml"] "name: todo-app" "the Secret, locally"
+                Expect.isFalse (local["backend-deployment.yaml"].Contains "serviceAccountName") "no identity locally"
+                Expect.isFalse (local["backend-network.yaml"].Contains "world") "nothing outside the cluster locally"
+
+                let dev = rendered "dev"
+                let deployment = dev["backend-deployment.yaml"]
+                Expect.isFalse (deployment.Contains "secretKeyRef") "no Secret in Azure"
+
+                Expect.stringContains
+                    deployment
+                    "Host=psql-ulberg-dev.postgres.database.azure.com;Database=todo;Username=id-todo-backend-dev;Ssl Mode=Require"
+                    "a connection string without a password: the identity's name"
+
+                Expect.stringContains deployment "serviceAccountName: backend" "the service account with its identity"
+                Expect.stringContains deployment "azure.workload.identity/use: \"true\"" "workload identity"
+                Expect.stringContains dev["backend-network.yaml"] "world" "HTTPS out, for Entra's token"
+                Expect.isFalse (dev["worker-deployment.yaml"].Contains "serviceAccountName") "no database, no identity"
+            }
+
             test "health is on its own port, which only the probes use: no Service port, no route (D73)" {
                 let local = rendered "local"
                 Expect.stringContains local["backend-deployment.yaml"] "port: 8081" "probes on the health port"

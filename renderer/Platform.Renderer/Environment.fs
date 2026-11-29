@@ -12,6 +12,7 @@ type DatabaseDto =
         host: string
         port: int
         range: string option
+        signIn: string
     }
 
 type GatewayDto = { name: string; ``namespace``: string }
@@ -42,6 +43,12 @@ type DatabaseAccess =
     | ByName
     | ByRange of cidr: string
 
+/// How a service signs in to its database (D69, D101): locally with the password in the Secret the platform CLI
+/// creates; in Azure as its Entra workload identity, with a token instead of a password, so no secret exists.
+type SignIn =
+    | Password
+    | Entra
+
 type Environment =
     {
         name: string
@@ -58,6 +65,7 @@ type Environment =
         databaseHost: string
         databasePort: int
         databaseAccess: DatabaseAccess
+        signIn: SignIn
         telemetryEndpoint: string
         gatewayName: string
         gatewayNamespace: string
@@ -80,6 +88,12 @@ module private Field =
         | None -> Ok ByName
         | Some r -> Parse.matches cidr "database.range" r |> Result.map ByRange
 
+    let signIn =
+        function
+        | "password" -> Ok Password
+        | "entra" -> Ok Entra
+        | other -> Error $"'database.signIn': '{other}' is not password or entra"
+
     let components (names: string list) =
         names
         |> List.traverseResultA (Name.parse "components")
@@ -97,6 +111,7 @@ let parse (yaml: string) : Validation<Environment, string> =
             and! networkFlows = Parse.flag "networkFlows" d.networkFlows
             and! databaseHost = Parse.notEmpty "database.host" d.database.host
             and! databaseAccess = Field.databaseAccess d.database.range
+            and! signIn = Field.signIn d.database.signIn
             and! telemetryEndpoint = Parse.notEmpty "telemetryEndpoint" d.telemetryEndpoint
 
             return
@@ -110,6 +125,7 @@ let parse (yaml: string) : Validation<Environment, string> =
                     databaseHost = databaseHost
                     databasePort = d.database.port
                     databaseAccess = databaseAccess
+                    signIn = signIn
                     telemetryEndpoint = telemetryEndpoint
                     gatewayName = d.gateway.name
                     gatewayNamespace = d.gateway.``namespace``

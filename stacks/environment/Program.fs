@@ -56,6 +56,8 @@ let private run () =
             rolesSql = databaseFile "roles.sql"
             azureSql = databaseFile "azure.sql"
             rolesScript = databaseFile "azure-roles.sh"
+            network = databaseFile "roles-network.yaml"
+            databaseRange = config.Require "database"
         }
 
     // 2. Plan

@@ -16,6 +16,8 @@ database:
   host: "{app}-{database}"
   port: 5432
   # No range: services reach the database by name, which Cilium allows by inspecting DNS (D70).
+  # With the password in the Secret the platform CLI creates for the app's role (D101).
+  signIn: password
 telemetryEndpoint: http://collector.observability:4317
 gateway:
   name: platform
