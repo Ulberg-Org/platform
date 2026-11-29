@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# A stand-in for `az postgres flexible-server list-skus` in test_check_postgres_sku.sh: prints $SKUS (a fixture).
+set -euo pipefail
+cat "$SKUS"

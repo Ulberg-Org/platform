@@ -1,0 +1,1 @@
+[{"supportedFlexibleServerEditions":[{"name":"Burstable","supportedServerSkus":[{"name":"Standard_B1ms","supportedZones":["1","2","3"]},{"name":"Standard_B2s","supportedZones":["1","2","3"]}]},{"name":"GeneralPurpose","supportedServerSkus":[{"name":"Standard_D2ds_v5","supportedZones":["1","2","3"]}]}]}]
