@@ -100,7 +100,11 @@ let private argocd () =
         Environment.GetEnvironmentVariable $"ARGOCD_ENV_{name}" |> Option.ofObj // null when unset
 
     match variable "MODE", variable "ENVIRONMENT", variable "TAG" with
-    | Some "app", Some environmentYaml, Some tag -> app (File.ReadAllText "platform.yaml") environmentYaml tag
+    | Some "app", Some environmentYaml, Some tag ->
+        // Argo CD passes the commit it renders to every plugin (not prefixed: it's Argo CD's own).
+        Cluster.resolveTag tag (Environment.GetEnvironmentVariable "ARGOCD_APP_REVISION" |> Option.ofObj)
+        |> Validation.ofResult
+        |> Validation.bind (app (File.ReadAllText "platform.yaml") environmentYaml)
     | Some "cluster", Some environmentName, _ -> cluster "." environmentName
     | _ -> Validation.error "ARGOCD_ENV_MODE must be app (with ENVIRONMENT and TAG) or cluster (with ENVIRONMENT)"
 

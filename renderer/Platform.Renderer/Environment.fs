@@ -29,6 +29,8 @@ type EnvironmentDto =
         database: DatabaseDto
         telemetryEndpoint: string
         gateway: GatewayDto
+        /// `main` (follow each app's main) or `pinned` (the default: a tag per app in apps/<app>.yaml).
+        appImages: string option
     }
 
 /// How the app's containers run. Develop: the app's Dockerfile target `dev`, built locally, with the source
@@ -49,6 +51,12 @@ type SignIn =
     | Password
     | Entra
 
+/// Which version of each app an environment runs (D102): the tag apps/<app>.yaml pins for it, or whatever is on the
+/// app's main, at the commit Argo CD renders (its CI tags each image with that commit).
+type AppImages =
+    | Pinned
+    | FollowMain
+
 type Environment =
     {
         name: string
@@ -66,6 +74,7 @@ type Environment =
         databasePort: int
         databaseAccess: DatabaseAccess
         signIn: SignIn
+        appImages: AppImages
         telemetryEndpoint: string
         gatewayName: string
         gatewayNamespace: string
@@ -94,6 +103,13 @@ module private Field =
         | "entra" -> Ok Entra
         | other -> Error $"'database.signIn': '{other}' is not password or entra"
 
+    let appImages =
+        function
+        | None
+        | Some "pinned" -> Ok Pinned
+        | Some "main" -> Ok FollowMain
+        | Some other -> Error $"'appImages': '{other}' is not main or pinned"
+
     let components (names: string list) =
         names
         |> List.traverseResultA (Name.parse "components")
@@ -112,6 +128,7 @@ let parse (yaml: string) : Validation<Environment, string> =
             and! databaseHost = Parse.notEmpty "database.host" d.database.host
             and! databaseAccess = Field.databaseAccess d.database.range
             and! signIn = Field.signIn d.database.signIn
+            and! appImages = Field.appImages d.appImages
             and! telemetryEndpoint = Parse.notEmpty "telemetryEndpoint" d.telemetryEndpoint
 
             return
@@ -126,6 +143,7 @@ let parse (yaml: string) : Validation<Environment, string> =
                     databasePort = d.database.port
                     databaseAccess = databaseAccess
                     signIn = signIn
+                    appImages = appImages
                     telemetryEndpoint = telemetryEndpoint
                     gatewayName = d.gateway.name
                     gatewayNamespace = d.gateway.``namespace``

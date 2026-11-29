@@ -99,15 +99,28 @@ let parseApp (name: string) (yaml: string) =
         })
     |> Parse.within $"apps/{name}"
 
-/// The image tag an app runs in this environment: locally its dev build; in release mode the tag the
-/// environment's GitOps change set (Phase 4).
+/// The tag that stands for "the commit Argo CD renders" (D102): the root application can't know an app's commit,
+/// so the app's plugin resolves it (resolveTag).
+let revision = "@revision"
+
+/// The image tag an app runs in this environment: locally its dev build; in release mode the tag
+/// apps/<app>.yaml pins, or, where the environment follows main, the commit Argo CD renders (D102).
 let tag (environment: Environment) (app: RegisteredApp) : Result<string, string> =
-    match environment.mode with
-    | Develop -> Ok "dev"
-    | Release _ ->
+    match environment.mode, environment.appImages with
+    | Develop, _ -> Ok "dev"
+    | Release _, FollowMain -> Ok revision
+    | Release _, Pinned ->
         app.tags
         |> Map.tryFind environment.name
         |> Result.requireSome $"apps/{Name.value app.name}: no image tag for '{environment.name}'"
+
+/// The tag the plugin renders an app with: `revision` becomes the commit Argo CD renders (ARGOCD_APP_REVISION,
+/// which the app's CI tags its images with); any other tag stays as it is.
+let resolveTag (tag: string) (commit: string option) : Result<string, string> =
+    Some tag
+    |> Option.filter ((<>) revision)
+    |> Option.orElse commit
+    |> Result.requireSome "TAG is @revision, but Argo CD passed no ARGOCD_APP_REVISION"
 
 let private inCluster = "https://kubernetes.default.svc"
 
