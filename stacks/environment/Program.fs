@@ -41,6 +41,19 @@ let private run () =
             System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "..", "..", "database", name)
         )
 
+    // Argo CD's values for this environment: a change re-runs its bootstrap (Bootstrap.argocd).
+    let argocdValues name =
+        System.IO.File.ReadAllText(
+            System.IO.Path.Combine(
+                System.IO.Directory.GetCurrentDirectory(),
+                "..",
+                "..",
+                "components",
+                "argocd",
+                $"values-{name}.yaml"
+            )
+        )
+
     let cluster: Aks.Settings =
         {
             kubernetesVersion = config.Require "kubernetesVersion"
@@ -112,7 +125,9 @@ let private run () =
 
         let signals = AzureSignals.deploy stack vnet postgres.servers
         let rolesJobs = Bootstrap.deploy stack aks postgres bootstrap
-        Bootstrap.argocd stack aks (config.Require "repo") |> ignore
+
+        Bootstrap.argocd stack aks (config.Require "repo") (argocdValues environment)
+        |> ignore
 
         // 4. Report
         Log.Info(

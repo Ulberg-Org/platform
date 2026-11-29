@@ -8,7 +8,7 @@ configs:
 repoServer:
   extraContainers:
     - name: platform
-      image: crplatform21784576.azurecr.io/platform/renderer@sha256:31cd749daf55a0dfe0ef477ba0f9fee8017859c6e46d73e8d04501bbcbce5dd5
+      image: crplatform21784576.azurecr.io/platform/renderer@sha256:98d58384a89a87f00c2ebbdd154e615e2c3ae986d62436edddecba4526b2b05c
       command: [/var/run/argocd/argocd-cmp-server]
       securityContext:
         runAsNonRoot: true
