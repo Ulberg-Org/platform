@@ -82,7 +82,7 @@ jobs:
         with:
           kubelogin-version: v0.2.22
       # Only installs the CLI (no command).
-      - uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           pulumi-version: ${{ env.PULUMI_VERSION }}
       - name: Release a lock a cancelled run left
@@ -91,7 +91,7 @@ jobs:
       - id: destroy
         # A failure falls back to the next two steps rather than leaving the environment half-destroyed.
         continue-on-error: true
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: destroy
           stack-name: ${{ matrix.environment }}
@@ -106,7 +106,7 @@ jobs:
         if: steps.destroy.outcome == 'failure'
         run: .github/scripts/empty_group.sh "rg-${{ matrix.environment }}"
       - if: steps.destroy.outcome == 'failure'
-        uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+        uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: destroy
           stack-name: ${{ matrix.environment }}
