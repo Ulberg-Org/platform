@@ -16,6 +16,6 @@ COPY lib/ lib/
 COPY renderer/ renderer/
 RUN dotnet publish renderer/Platform.Renderer/Platform.Renderer.fsproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/runtime:11.0.0-resolute-chiseled@sha256:31518f726ab69b17124dce9bda549101e9f020d0d7cb226706742aa756f77dc0
+FROM mcr.microsoft.com/dotnet/runtime:11.0.1-resolute-chiseled@sha256:0656243d41b2f0539f6de70516c808babdef1199c3df8adfc67f4c9f29402a58
 COPY --from=build /app /app
 ENTRYPOINT ["dotnet", "/app/Platform.Renderer.dll"]
