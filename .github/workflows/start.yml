@@ -62,13 +62,13 @@ jobs:
         with:
           kubelogin-version: v0.2.22
       # Only installs the CLI (no command).
-      - uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           pulumi-version: ${{ env.PULUMI_VERSION }}
       - name: Release a lock a cancelled run left
         working-directory: stacks/environment
         run: pulumi login "$PULUMI_BACKEND_URL" && ../../.github/scripts/release_stale_lock.sh "${{ inputs.environment }}"
-      - uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0
+      - uses: pulumi/actions@0ce33695f880624d4f27bd6db25e680c7df4d551 # v7.2.0
         with:
           command: up
           stack-name: ${{ inputs.environment }}
